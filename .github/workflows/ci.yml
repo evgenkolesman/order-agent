@@ -6,17 +6,35 @@ on:
   pull_request:
 
 jobs:
-  test:  # CI: every push and pull request
-    runs-on: ubuntu-latest  # Docker is already there, Testcontainers needs nothing else
+  test:  # every test gets a real Postgres, Testcontainers starts it
+    runs-on: ubuntu-latest  # Docker is already there
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
       - run: cp .env.example .env  # example values are enough: tests use their own Postgres
       - run: uv sync --frozen
-      - run: uv run pytest
+      - name: Tests (unit, API, migrations, integration with Testcontainers)
+        run: uv run pytest -v
 
-  image:  # CD: publish the Docker image, only after green tests on master
-    needs: test
+  compose:  # does the whole stack build and start, as on a real machine
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: cp .env.example .env
+      - name: Build the image and start Docker Compose
+        run: docker compose up -d --build
+      - name: The application returns an order from the migrated database
+        run: curl -sS -f --retry 30 --retry-delay 2 --retry-all-errors http://localhost:8930/orders/1
+      - name: Prometheus reads the application, Grafana is up
+        run: |
+          timeout 60 sh -c 'until curl -s "http://localhost:9091/api/v1/query?query=up" | grep -q "\"1\"]"; do sleep 2; done'
+          curl -sS -f --retry 30 --retry-delay 2 --retry-all-errors http://localhost:3001/api/health
+      - name: Logs
+        if: always()  # also when a step above failed
+        run: docker compose logs --no-color migrate app
+
+  image:  # CD: publish the Docker image, only from master and only when both jobs are green
+    needs: [test, compose]
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     permissions:

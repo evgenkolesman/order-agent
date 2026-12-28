@@ -133,10 +133,16 @@ The tests start their own PostgreSQL container, so your database is not touched.
 
 ## CI/CD
 
-`.github/workflows/ci.yml` runs the tests on every pull request and every push to `master`.
-After green tests on `master` it publishes the Docker image to GitHub Container Registry as
-`ghcr.io/<owner>/order-agent`, tagged `latest` and with the commit hash. No secrets have to be
-set up: the workflow uses the token GitHub gives it.
+`.github/workflows/ci.yml` runs on every pull request and every push to `master`:
+
+- `test`: all tests, including migrations and integration tests on PostgreSQL containers
+  started by Testcontainers;
+- `compose`: builds the image, starts the whole Docker Compose stack, asks the application for
+  an order and checks Prometheus and Grafana. `/agent` is not called: there is no model in CI;
+- `image`: only on `master` and only when both are green, publishes the image to GitHub
+  Container Registry as `ghcr.io/<owner>/order-agent`, tagged `latest` and with the commit hash.
+
+No secrets have to be set up: the workflow uses the token GitHub gives it.
 
 ## Layout
 
