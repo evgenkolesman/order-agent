@@ -17,5 +17,7 @@ class Settings(BaseSettings):
     database_password: str
     database_schema: str
 
+    docker_host: str
+
 
 settings = Settings()

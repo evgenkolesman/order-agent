@@ -1,15 +1,17 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.dependency import order_repository
-from app.orders.order_repository import OrderRepository
+from app.api.dependency import db_session
 from main import app
 
 
 @pytest.fixture
-def client():
-    repository = OrderRepository()
-    app.dependency_overrides[order_repository] = lambda: repository
+def client(session_factory):
+    def memory_session():
+        with session_factory() as session:
+            yield session
+
+    app.dependency_overrides[db_session] = memory_session
     yield TestClient(app)
     app.dependency_overrides.clear()
 

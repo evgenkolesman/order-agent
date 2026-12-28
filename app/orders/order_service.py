@@ -1,4 +1,4 @@
-from app.orders.order import EMPTY
+from app.orders.order import EMPTY, to_order
 from app.orders.order_repository import OrderRepository
 from app.orders.status import Status
 from app.orders.status_answer import StatusAnswer
@@ -10,7 +10,10 @@ class OrderService:
 
 
     def find_order(self, order_id):
-        return self._repository.find(order_id)
+        order_entity = self._repository.find(order_id)
+        if  order_entity is None:
+            return EMPTY
+        return to_order(order_entity)
 
     def cancel_order(self, order_id) -> StatusAnswer:
         search_order = self.find_order(order_id)
@@ -18,5 +21,5 @@ class OrderService:
             return StatusAnswer.NOT_FOUND
         if search_order.status == Status.SHIPPED:
             return StatusAnswer.ALREADY_SHIPPED
-        search_order.status = Status.CANCELLED
+        self._repository.update_status(order_id, Status.CANCELLED)
         return StatusAnswer.CANCELLED_RES
