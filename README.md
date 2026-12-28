@@ -37,12 +37,53 @@ pytest with Testcontainers, [uv](https://docs.astral.sh/uv/).
 
 Order statuses: `new`, `shipped`, `cancelled`. Interactive documentation is at `/docs`.
 
-## Running it
+## Run everything with Docker Compose
+
+You need Docker with Compose and, for `/agent`, an OpenAI-compatible model server.
+
+```sh
+cp .env.example .env          # set LLM_BASE_URL and LLM_MODEL for your model
+docker compose up -d --build
+```
+
+Compose starts the database, applies the migrations, then starts the application,
+Prometheus and Grafana.
+
+| What                | Address                                                      |
+|---------------------|--------------------------------------------------------------|
+| API and Swagger UI  | http://localhost:8930/docs                                   |
+| Metrics             | http://localhost:8930/metrics                                |
+| Prometheus          | http://localhost:9091                                        |
+| Grafana             | http://localhost:3001 (`admin` / `admin`), dashboard is home |
+| PostgreSQL          | `localhost:5440`                                             |
+
+```sh
+docker compose logs -f app    # what the agent is doing
+docker compose down           # stop, keep the data
+docker compose down -v        # stop and delete the database
+```
+
+The database password is set when the volume is created. If you change it later,
+`migrate` fails with "password authentication failed": run `docker compose down -v`.
+
+With Docker inside WSL, run these commands through `wsl` from the project folder, and if
+`localhost` does not answer, use the WSL IP address.
+
+## Logs and metrics
+
+The log shows each question, each tool call with its result, the request to the model and
+the answer.
+
+`/metrics` has the usual HTTP metrics plus two of our own: `agent_tool_calls_total` (by tool)
+and `llm_request_seconds` (time of one model call). The Grafana dashboard is in
+`docker/grafana/dashboards/orders.json`.
+
+## Running it without Docker
 
 You need uv, a PostgreSQL server, an OpenAI-compatible model server (for `/agent`) and
 Docker (for the tests).
 
-1. Copy the settings file and fill it in. Every variable is required.
+1. Copy the settings file and point `DATABASE_URL` at your server. Every variable is required.
 
    ```sh
    cp .env.example .env
@@ -90,6 +131,13 @@ uv run pytest
 The tests start their own PostgreSQL container, so your database is not touched.
 `DOCKER_HOST` in `.env` tells them where Docker is.
 
+## CI/CD
+
+`.github/workflows/ci.yml` runs the tests on every pull request and every push to `master`.
+After green tests on `master` it publishes the Docker image to GitHub Container Registry as
+`ghcr.io/<owner>/order-agent`, tagged `latest` and with the commit hash. No secrets have to be
+set up: the workflow uses the token GitHub gives it.
+
 ## Layout
 
 ```
@@ -98,16 +146,19 @@ app/
   agent/      model call, tool descriptions, tools, agent loop
   orders/     domain object, entity, repository, service
   db/         SQLAlchemy base and session
-  tests/      unit, API, migration and integration tests
+  tests/      unit, API, agent, migration and integration tests
   config.py   settings read from .env
+  metrics.py  our own Prometheus metrics
 migrations/   Alembic versions
+docker/       database init script, Prometheus and Grafana settings
 main.py       application entry point
+Dockerfile, compose.yaml
 ```
 
 ## Known issues
 
-- `OrderRepository.remove` passes an id to `session.delete`, so `test_remove` fails.
-  No endpoint uses it.
+- `OrderRepository.remove` passes an id to `session.delete`, so it does not work. No endpoint
+  uses it; `test_remove` is marked as an expected failure.
 
 ## License
 

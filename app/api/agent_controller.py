@@ -4,7 +4,7 @@ from fastapi import Body, APIRouter, Depends
 
 from app.agent.agent import run_agent
 from app.agent.answer import Answer
-from app.orders import order_service
+from app.api.dependency import order_service
 from app.orders.order_service import OrderService
 
 router = APIRouter(prefix="/agent")

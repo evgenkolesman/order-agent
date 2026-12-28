@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     database_schema: str
 
     docker_host: str
+    llm_base_url: str
+    llm_model: str
 
 
 settings = Settings()

@@ -1,0 +1,7 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: order-agent          # reads http://app:8000/metrics
+    static_configs:
+      - targets: ["app:8000"]

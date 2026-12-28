@@ -1,0 +1,10 @@
+# never into the image: secrets, local environment, things the app does not run
+.env
+.env.*
+.venv
+.git
+.idea
+**/__pycache__
+.pytest_cache
+app/tests
+docker
