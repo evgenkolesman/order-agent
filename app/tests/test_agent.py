@@ -22,3 +22,22 @@ def test_agent_runs_the_tool_the_model_asked_for(session, monkeypatch):
 
     assert agent.run_agent("отмени заказ 2", service) == "Отменил"
     assert service.find_order(2).status.value == "cancelled"
+
+
+def test_tool_results_are_marked_as_untrusted(session, monkeypatch):
+    seen = []
+    replies = iter([model_reply(tool="find_order", order_id=1), model_reply("Keyboard")])
+
+    def model(messages):
+        seen.append(list(messages))
+        return next(replies)
+
+    monkeypatch.setattr(agent, "ask_model", model)
+
+    agent.run_agent("что в заказе 1?", OrderService(OrderRepository(session)))
+
+    system, result = seen[1][0]["content"], seen[1][-1]["content"]
+    tag = result.splitlines()[0].strip("<>")
+    assert tag.startswith("untrusted-")
+    assert result.endswith(f"\n</{tag}>")
+    assert f"<{tag}>" in system

@@ -5,8 +5,8 @@ from app.tool_call import ToolCall
 
 def describe(order: Order) -> str:
     if order is EMPTY:
-        return "заказ не найден"
-    return f"{order.item}, {order.quantity} шт., статус {order.status.value}"
+        return "order not found"
+    return f"{order.item}, quantity {order.quantity}, status {order.status.value}"
 
 
 def run_tool(call: ToolCall, service: OrderService) -> str:
@@ -16,4 +16,4 @@ def run_tool(call: ToolCall, service: OrderService) -> str:
         case "cancel_order":
             return service.cancel_order(call.order_id).value
         case _:
-            return f"нет инструмента {call.name}"
+            return f"no tool {call.name}"
