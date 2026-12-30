@@ -1,6 +1,7 @@
 """The migrations themselves, on the throwaway Postgres from conftest."""
 from alembic import command
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
+from sqlalchemy.orm import Session
 
 from app.orders.order_entity import OrderEntity
 
@@ -30,3 +31,19 @@ def test_downgrade_and_upgrade_again(alembic_config, engine):
 def test_models_match_migrations(alembic_config):
     command.upgrade(alembic_config, "head")
     command.check(alembic_config)  # raises if a model has no migration
+
+
+def test_upgrade_keeps_data_written_by_users(alembic_config, engine):
+    """The sample orders are tidy, real data is not: every migration after the first has to cope with it."""
+    command.upgrade(alembic_config, "0001")  # the table as it was first made
+    awkward = [("Keyboard", 1), ("Keyboard", 1), ("", 0), ("x" * 1000, 2147483647)]
+    insert = text("INSERT INTO orders_schema.orders (item, quantity, status) "
+                  "VALUES (:item, :quantity, 'NEW') RETURNING id")
+    with engine.begin() as connection:
+        ids = [connection.scalar(insert, {"item": item, "quantity": quantity}) for item, quantity in awkward]
+
+    command.upgrade(alembic_config, "head")
+
+    with Session(engine) as session:  # read with the models of today
+        orders = [session.get(OrderEntity, order_id) for order_id in ids]
+        assert [(order.item, order.quantity) for order in orders] == awkward

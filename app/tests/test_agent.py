@@ -41,3 +41,15 @@ def test_tool_results_are_marked_as_untrusted(session, monkeypatch):
     assert tag.startswith("untrusted-")
     assert result.endswith(f"\n</{tag}>")
     assert f"<{tag}>" in system
+
+
+# what the local model really sends now and then instead of a structured call
+WRITTEN_CALL = "<tool_call>\n<function=find_order>\n</function>\n</tool_call>"
+
+
+def test_a_tool_call_written_as_text_is_asked_again(session, monkeypatch):
+    replies = iter([model_reply(WRITTEN_CALL), model_reply("вот он")])
+    monkeypatch.setattr(agent, "ask_model", lambda messages: next(replies))
+
+    assert agent.run_agent("что в заказе 1?", OrderService(OrderRepository(session))) == "вот он"
+
